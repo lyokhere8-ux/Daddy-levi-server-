@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LEVI AKA GUN — WP Edition</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    :root {
+      --bg-body: #05070c;
+      --bg-card: #0c121e;
+      --bg-input: #070b14;
+      --primary: #38bdf8;
+      --primary-hover: #0ea5e9;
+      --accent-2: #818cf8;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --border: #1e293b;
+      --border-glow: rgba(56, 189, 248, 0.35);
+      --danger: #ef4444;
+      --danger-hover: #dc2626;
+      --success: #10b981;
+      --success-hover: #059669;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #0d1b33 0%, var(--bg-body) 68%);
+      color: var(--text-main);
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1060px;
+      margin: 0 auto;
+    }
+
+    .login-card {
+      max-width: 380px;
+      margin: 95px auto;
+    }
+
+    .header {
+      background: linear-gradient(135deg, #091220 0%, #0e223d 100%);
+      border: 1px solid var(--border-glow);
+      padding: 20px 24px;
+      border-radius: 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), 0 0 22px rgba(56, 189, 248, 0.14);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+
+    .brand-title {
+      font-size: 1.55rem;
+      letter-spacing: 1.4px;
+      font-weight: 900;
+      background: linear-gradient(90deg, #bae6fd, var(--primary), var(--accent-2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 0 18px rgba(56, 189, 248, 0.25);
+    }
+
+    .header p {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .status-badges {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .badge {
+      background: rgba(15, 23, 42, 0.88);
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-main);
+      border: 1px solid var(--border-glow);
+    }
+
+    .badge.online {
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border-color: #10b981;
+    }
+
+    .badge.offline {
+      background: rgba(239, 68, 68, 0.15);
+      color: #f87171;
+      border-color: #ef4444;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      transition: border-color 0.2s;
+      margin-bottom: 18px;
+    }
+
+    .grid .card {
+      margin-bottom: 0;
+    }
+
+    .card:hover {
+      border-color: var(--border-glow);
+    }
+
+    .card h2 {
+      font-size: 1.04rem;
+      color: var(--primary);
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      letter-spacing: 0.4px;
+    }
+
+    .form-group {
+      margin-bottom: 13px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    input, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.9rem;
+      background: var(--bg-input);
+      color: var(--text-main);
+      transition: 0.2s;
+    }
+
+    input::placeholder, textarea::placeholder {
+      color: #475569;
+    }
+
+    input:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15);
+    }
+
+    input[type="file"]::file-selector-button {
+      background: #132238;
+      color: var(--primary);
+      border: 1px solid var(--border-glow);
+      padding: 6px 12px;
+      border-radius: 6px;
+      margin-right: 10px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 64px;
+    }
+
+    .toggle-box {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      margin-bottom: 12px;
+    }
+
+    .toggle-box span {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #7dd3fc;
+    }
+
+    .toggle-box input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    .row-inline {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn {
+      padding: 10px 15px;
+      border: none;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: 0.2s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .btn-primary { background: var(--primary); color: #04101d; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-success { background: var(--success); color: #03150e; }
+    .btn-success:hover { background: var(--success-hover); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-danger:hover { background: var(--danger-hover); }
+    .btn-outline { background: #132238; color: var(--primary); border: 1px solid var(--border-glow); }
+    .btn-outline:hover { background: #1b3150; }
+
+    .btn-group {
+      display: flex;
+      gap: 10px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn-group .btn { flex: 1; }
+
+    .pairing-box {
+      margin-top: 14px;
+      padding: 12px;
+      background: rgba(56, 189, 248, 0.08);
+      border: 1.5px dashed var(--primary);
+      border-radius: 10px;
+      text-align: center;
+      font-size: 1.3rem;
+      font-weight: 800;
+      letter-spacing: 3px;
+      color: var(--primary);
+      display: none;
+    }
+
+    .preview-box {
+      margin-top: 12px;
+      padding: 10px 12px;
+      background: var(--bg-input);
+      border-left: 3px solid var(--primary);
+      border-radius: 8px;
+      font-size: 0.83rem;
+      color: var(--text-muted);
+      word-break: break-word;
+      white-space: pre-line;
+    }
+
+    .preview-box span {
+      font-weight: 700;
+      color: var(--primary);
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .preview-box div { color: var(--text-main); }
+
+    .numbers-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .num-card {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+    }
+
+    .state-ok { color: #34d399; font-weight: 800; }
+    .state-off { color: #f87171; font-weight: 800; }
+
+    .terminal {
+      background: #04070d;
+      color: #cbd5e1;
+      border-radius: 12px;
+      padding: 16px;
+      height: 240px;
+      overflow-y: auto;
+      font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 0.83rem;
+      line-height: 1.55;
+      border: 1px solid var(--border-glow);
+    }
+
+    .log-success { color: #38bdf8; }
+    .log-error { color: #f87171; }
+    .log-info { color: #94a3b8; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <!-- Login Gate -->
+  <div id="loginBox" class="card login-card">
+    <div class="brand-title" style="text-align:center;margin-bottom:14px;">LEVI AKA GUN</div>
+    <div class="form-group">
+      <label>User</label>
+      <input type="text" id="loginUser" placeholder="Enter user" />
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" id="loginPass" placeholder="Enter password" />
+    </div>
+    <button class="btn btn-primary" style="width:100%;" onclick="doLogin()">Unlock Panel</button>
+    <div id="loginError" class="log-error" style="margin-top:10px;font-size:0.82rem;"></div>
+  </div>
+
+  <!-- Main Panel -->
+  <div id="appBox" class="container hidden">
+    <!-- Header -->
+    <div class="header">
+      <div>
+        <div class="brand-title">LEVI AKA GUN</div>
+        <p>WP Edition — Auto GC &amp; DM Control Panel</p>
+      </div>
+      <div class="status-badges">
+        <span id="statusBadge" class="badge offline">Offline</span>
+        <span id="onlineBadge" class="badge online">Online: 0</span>
+        <span id="offlineBadge" class="badge offline">Offline: 0</span>
+        <span id="linesBadge" class="badge">Lines: 0</span>
+        <span id="countBadge" class="badge">Count: 0</span>
+        <button class="btn btn-danger" style="padding:6px 12px;font-size:0.78rem;" onclick="doLogout()">Logout</button>
+      </div>
+    </div>
+
+    <!-- Dedicated Numbers Status Monitor -->
+    <div class="card">
+      <h2>
+        <span>Numbers Status</span>
+        <span id="numberBadge" style="font-size:0.82rem;color:#94a3b8;">Not Connected</span>
+      </h2>
+      <div id="numbersMonitor" class="numbers-grid">
+        <div class="num-card"><span>No numbers paired</span><span class="state-off">OFFLINE</span></div>
+      </div>
+    </div>
+
+    <!-- Top Grid: Pairing & Lines Upload -->
+    <div class="grid">
+      <div class="card">
+        <h2>1. WhatsApp Pairing</h2>
+        <div class="form-group">
+          <label>Number</label>
+          <input type="text" id="pairPhone" placeholder="Enter number" />
+        </div>
+        <div class="btn-group">
+          <button class="btn btn-primary" onclick="pairBot()">Get Pairing Code</button>
+          <button class="btn btn-danger" onclick="logoutBot()">Logout</button>
+        </div>
+        <div id="pairingBox" class="pairing-box"></div>
+      </div>
+
+      <div class="card">
+        <h2>2. Lines &amp; Counting</h2>
+        <div class="form-group">
+          <label>Lines (.txt)</label>
+          <input type="file" id="txtFile" accept=".txt" />
+        </div>
+        <button class="btn btn-primary" style="width:100%;" onclick="uploadLines()">Upload Lines</button>
+
+        <div class="toggle-box" style="margin-top:12px;">
+          <span>Counting Mode</span>
+          <input type="checkbox" id="countEnabled" checked onchange="updateGcPreview(); updateDmPreview();" />
+        </div>
+
+        <div class="form-group">
+          <label>Count Style</label>
+          <div class="row-inline">
+            <input type="text" id="countStyle" value="(count)" placeholder="(count) or [count]" oninput="updateGcPreview(); updateDmPreview();" />
+            <button class="btn btn-outline" onclick="saveCountConfig(false)">Save</button>
+            <button class="btn btn-outline" onclick="saveCountConfig(true)">Reset</button>
+          </div>
+        </div>
+
+        <div class="preview-box">
+          <span>Memory Status</span>
+          <div><b id="loadedCountText">0</b> lines loaded</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Grid: GC Loop & DM Loop -->
+    <div class="grid">
+      <!-- GC Loop Card -->
+      <div class="card">
+        <h2>
+          <span>3. Group (GC) Loop</span>
+          <span id="gcStateTag" style="font-size: 0.78rem; color: #64748b;">STOPPED</span>
+        </h2>
+
+        <div class="form-group">
+          <label>Target</label>
+          <input type="text" id="gcTarget" placeholder="Enter target" />
+        </div>
+
+        <div class="form-group">
+          <label>Tag Numbers</label>
+          <textarea id="gcTags" placeholder="Enter number" oninput="updateGcPreview()"></textarea>
+        </div>
+
+        <div class="toggle-box">
+          <span>Top Name</span>
+          <input type="checkbox" id="gcTopNameEnabled" onchange="updateGcPreview()" />
+        </div>
+
+        <div class="form-group">
+          <label>Name</label>
+          <div class="row-inline">
+            <input type="text" id="gcTargetName" placeholder="Enter name" oninput="updateGcPreview()" />
+            <button class="btn btn-outline" onclick="updateGcName()">Set Name</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Delay</label>
+          <div class="row-inline">
+            <input type="number" id="gcDelay" value="5" min="1" placeholder="Enter delay" />
+            <button class="btn btn-outline" onclick="updateGcDelay()">Set Delay</button>
+          </div>
+        </div>
+
+        <div class="preview-box">
+          <span>Output Preview</span>
+          <div id="gcPreview"></div>
+        </div>
+
+        <div class="btn-group">
+          <button class="btn btn-success" onclick="startGc()">Start GC Loop</button>
+          <button class="btn btn-danger" onclick="stopGc()">Stop GC</button>
+        </div>
+      </div>
+
+      <!-- DM Loop Card -->
+      <div class="card">
+        <h2>
+          <span>4. Direct Message (DM) Loop</span>
+          <span id="dmStateTag" style="font-size: 0.78rem; color: #64748b;">STOPPED</span>
+        </h2>
+
+        <div class="form-group">
+          <label>Number</label>
+          <textarea id="dmNumbers" placeholder="Enter number"></textarea>
+        </div>
+
+        <div class="toggle-box">
+          <span>Top Name</span>
+          <input type="checkbox" id="dmTopNameEnabled" onchange="updateDmPreview()" />
+        </div>
+
+        <div class="form-group">
+          <label>Name</label>
+          <div class="row-inline">
+            <input type="text" id="dmTargetName" placeholder="Enter name" oninput="updateDmPreview()" />
+            <button class="btn btn-outline" onclick="updateDmName()">Set Name</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Delay</label>
+          <div class="row-inline">
+            <input type="number" id="dmDelay" value="5" min="1" placeholder="Enter delay" />
+            <button class="btn btn-outline" onclick="updateDmDelay()">Set Delay</button>
+          </div>
+        </div>
+
+        <div class="preview-box">
+          <span>Output Preview</span>
+          <div id="dmPreview"></div>
+        </div>
+
+        <div class="btn-group">
+          <button class="btn btn-success" onclick="startDm()">Start DM Loop</button>
+          <button class="btn btn-danger" onclick="stopDm()">Stop DM</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Terminal Logs -->
+    <div class="card">
+      <h2>
+        <span>Live Engine Terminal</span>
+        <button class="btn btn-outline" style="padding: 4px 12px; font-size: 0.78rem;" onclick="clearLogs()">Clear</button>
+      </h2>
+      <div id="terminal" class="terminal"></div>
+    </div>
+  </div>
+
+  <script>
+    let authToken = localStorage.getItem('lag_token') || '';
+    let socket = null;
+    let cachedLines = [];
+    let currentCountValue = 0;
+
+    function formatCount(style, val) {
+      const tpl = String(style || '(count)').trim() || '(count)';
+      return /count/i.test(tpl) ? tpl.replace(/count/gi, String(val)) : `${tpl} ${val}`;
+    }
+
+    function appendLog(type, msg) {
+      const term = document.getElementById('terminal');
+      const div = document.createElement('div');
+      div.className = type === 'error' ? 'log-error' : type === 'success' ? 'log-success' : 'log-info';
+      div.textContent = msg;
+      term.appendChild(div);
+      term.scrollTop = term.scrollHeight;
+    }
+
+    function clearLogs() {
+      document.getElementById('terminal').innerHTML = '';
+    }
+
+    function updateGcPreview() {
+      const rawTags = document.getElementById('gcTags').value.trim();
+      const firstNum = rawTags.split(/[\r\n,]+/)[0]?.replace(/\D/g, '');
+      const tagStr = firstNum ? `@${firstNum}` : '@Tag';
+      const topEnabled = document.getElementById('gcTopNameEnabled').checked;
+      const nameStr = document.getElementById('gcTargetName').value.trim();
+      const countOn = document.getElementById('countEnabled').checked;
+      const styleStr = document.getElementById('countStyle').value;
+
+      const header = [topEnabled && nameStr ? nameStr : '', tagStr].filter(Boolean).join(' ');
+      let out = `${header} [Line Text]`;
+      if (countOn) out += `\n\n${formatCount(styleStr, currentCountValue + 1)}`;
+      document.getElementById('gcPreview').textContent = out;
+    }
+
+    function updateDmPreview() {
+      const topEnabled = document.getElementById('dmTopNameEnabled').checked;
+      const nameStr = document.getElementById('dmTargetName').value.trim();
+      const countOn = document.getElementById('countEnabled').checked;
+      const styleStr = document.getElementById('countStyle').value;
+
+      const prefix = topEnabled && nameStr ? `${nameStr} ` : '';
+      let out = `${prefix}[Line Text]`;
+      if (countOn) out += `\n\n${formatCount(styleStr, currentCountValue + 1)}`;
+      document.getElementById('dmPreview').textContent = out;
+    }
+
+    async function doLogin() {
+      const user = document.getElementById('loginUser').value.trim();
+      const pass = document.getElementById('loginPass').value.trim();
+      document.getElementById('loginError').textContent = '';
+
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user, pass })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        document.getElementById('loginError').textContent = data.error || 'Invalid credentials';
+        return;
+      }
+      authToken = data.token;
+      localStorage.setItem('lag_token', authToken);
+      connectSocket();
+    }
+
+    async function doLogout() {
+      if (authToken) {
+        await fetch('/api/logout', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${authToken}` }
+        }).catch(() => {});
+      }
+      authToken = '';
+      localStorage.removeItem('lag_token');
+      if (socket) socket.disconnect();
+      document.getElementById('appBox').classList.add('hidden');
+      document.getElementById('loginBox').classList.remove('hidden');
+    }
+
+    function connectSocket() {
+      document.getElementById('loginBox').classList.add('hidden');
+      document.getElementById('appBox').classList.remove('hidden');
+      if (socket) socket.disconnect();
+
+      socket = io({ auth: { token: authToken } });
+
+      socket.on('connect_error', () => {
+        doLogout();
+      });
+
+      socket.on('pairing_code', (code) => {
+        const box = document.getElementById('pairingBox');
+        box.style.display = 'block';
+        box.textContent = code;
+      });
+
+      socket.on('log', ({ type, msg }) => {
+        appendLog(type, msg);
+      });
+
+      socket.on('status_update', (state) => {
+        const statusBadge = document.getElementById('statusBadge');
+        statusBadge.textContent = state.status;
+        statusBadge.className = 'badge ' + (state.status === 'Online' ? 'online' : 'offline');
+
+        document.getElementById('numberBadge').textContent =
+          state.connectedNumber !== 'Not Connected' ? `+${state.connectedNumber}` : 'Not Connected';
+
+        document.getElementById('onlineBadge').textContent = `Online: ${state.onlineCount ?? 0}`;
+        document.getElementById('offlineBadge').textContent = `Offline: ${state.offlineCount ?? 0}`;
+        document.getElementById('linesBadge').textContent = `Lines: ${state.lineCount}`;
+        document.getElementById('loadedCountText').textContent = state.lineCount;
+
+        currentCountValue = Number(state.msgCounter || 0);
+        document.getElementById('countBadge').textContent = `Count: ${currentCountValue}`;
+
+        if (typeof state.countEnabled === 'boolean') {
+          document.getElementById('countEnabled').checked = state.countEnabled;
+        }
+        if (state.countStyle && document.activeElement !== document.getElementById('countStyle')) {
+          document.getElementById('countStyle').value = state.countStyle;
+        }
+
+        const gcTag = document.getElementById('gcStateTag');
+        gcTag.textContent = state.gcRunning ? 'RUNNING' : 'STOPPED';
+        gcTag.style.color = state.gcRunning ? '#10b981' : '#64748b';
+
+        const dmTag = document.getElementById('dmStateTag');
+        dmTag.textContent = state.dmRunning ? 'RUNNING' : 'STOPPED';
+        dmTag.style.color = state.dmRunning ? '#10b981' : '#64748b';
+
+        if (state.gcTargetName && !document.getElementById('gcTargetName').value) {
+          document.getElementById('gcTargetName').value = state.gcTargetName;
+        }
+        if (typeof state.gcTopNameEnabled === 'boolean') {
+          document.getElementById('gcTopNameEnabled').checked = state.gcTopNameEnabled;
+        }
+        if (state.dmTargetName && !document.getElementById('dmTargetName').value) {
+          document.getElementById('dmTargetName').value = state.dmTargetName;
+        }
+        if (typeof state.dmTopNameEnabled === 'boolean') {
+          document.getElementById('dmTopNameEnabled').checked = state.dmTopNameEnabled;
+        }
+
+        const nums = Array.isArray(state.pairedNumbers) ? state.pairedNumbers : [];
+        const monitor = document.getElementById('numbersMonitor');
+        if (!nums.length) {
+          monitor.innerHTML = '<div class="num-card"><span>No numbers paired</span><span class="state-off">OFFLINE</span></div>';
+        } else {
+          monitor.innerHTML = nums.map((n) => {
+            const isOnline = state.status === 'Online' && String(state.connectedNumber) === String(n);
+            return `<div class="num-card"><span>+${n}</span><span class="${isOnline ? 'state-ok' : 'state-off'}">${isOnline ? 'ONLINE' : 'OFFLINE'}</span></div>`;
+          }).join('');
+        }
+
+        updateGcPreview();
+        updateDmPreview();
+      });
+    }
+
+    function pairBot() {
+      const phone = document.getElementById('pairPhone').value.trim();
+      socket.emit('pair_bot', { phone });
+    }
+
+    function logoutBot() {
+      socket.emit('logout_bot');
+      document.getElementById('pairingBox').style.display = 'none';
+    }
+
+    function uploadLines() {
+      const fileInput = document.getElementById('txtFile');
+      const file = fileInput.files[0];
+      if (!file) {
+        return appendLog('error', '[UI] Select .txt file first.');
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const lines = String(e.target.result || '')
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter(Boolean);
+        cachedLines = lines;
+        socket.emit('upload_lines', { lines });
+      };
+      reader.readAsText(file);
+    }
+
+    function saveCountConfig(reset) {
+      socket.emit('update_count_config', {
+        enabled: document.getElementById('countEnabled').checked,
+        style: document.getElementById('countStyle').value.trim() || '(count)',
+        reset
+      });
+    }
+
+    function startGc() {
+      socket.emit('start_gc_loop', {
+        gcTarget: document.getElementById('gcTarget').value.trim(),
+        tagNumbers: document.getElementById('gcTags').value.trim(),
+        topNameEnabled: document.getElementById('gcTopNameEnabled').checked,
+        targetName: document.getElementById('gcTargetName').value.trim(),
+        delayMs: document.getElementById('gcDelay').value,
+        lines: cachedLines
+      });
+    }
+
+    function updateGcName() {
+      socket.emit('update_gc_target_name', {
+        topNameEnabled: document.getElementById('gcTopNameEnabled').checked,
+        targetName: document.getElementById('gcTargetName').value.trim()
+      });
+    }
+
+    function updateGcDelay() {
+      socket.emit('update_gc_delay', { delayMs: document.getElementById('gcDelay').value });
+    }
+
+    function stopGc() {
+      socket.emit('stop_gc_loop');
+    }
+
+    function startDm() {
+      socket.emit('start_dm_loop', {
+        dmNumbers: document.getElementById('dmNumbers').value.trim(),
+        topNameEnabled: document.getElementById('dmTopNameEnabled').checked,
+        targetName: document.getElementById('dmTargetName').value.trim(),
+        delayMs: document.getElementById('dmDelay').value,
+        lines: cachedLines
+      });
+    }
+
+    function updateDmName() {
+      socket.emit('update_dm_target_name', {
+        topNameEnabled: document.getElementById('dmTopNameEnabled').checked,
+        targetName: document.getElementById('dmTargetName').value.trim()
+      });
+    }
+
+    function updateDmDelay() {
+      socket.emit('update_dm_delay', { delayMs: document.getElementById('dmDelay').value });
+    }
+
+    function stopDm() {
+      socket.emit('stop_dm_loop');
+    }
+
+    updateGcPreview();
+    updateDmPreview();
+    if (authToken) connectSocket();
+  </script>
+</body>
+</html>
