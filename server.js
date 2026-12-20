@@ -33,12 +33,12 @@ const server = http.createServer(app);
 const io = new Server(server);
 
 const PORT = process.env.PORT || 3000;
-const PANEL_BRAND = 'LEVI AKA GUN';
+const PANEL_BRAND = 'LEVI SŌKYOKU';
 const PANEL_USER = process.env.PANEL_USER || '@leviakagun.com';
 const PANEL_PASS = process.env.PANEL_PASS || 'LEVISVR09';
 
 const SESSION_DIR = process.env.SESSION_DIR || 'auth';
-const STATE_FILE = 'loop_state.json';
+const STATE_FILE = process.env.STATE_FILE || 'loop_state.json';
 const MIN_CUSTOM_DELAY = 500;
 
 if (!fs.existsSync(SESSION_DIR)) {
@@ -68,7 +68,8 @@ app.get('/', (req, res) => {
 });
 
 app.get('/health', (req, res) => {
-  res.status(200).json({ ok: true, status: appState.status });
+  const anyOnline = [...sessions.values()].some((s) => s.status === 'Online');
+  res.status(200).json({ ok: true, status: anyOnline ? 'Online' : 'Offline' });
 });
 
 app.post('/api/login', (req, res) => {
@@ -92,7 +93,7 @@ const jidKey = (jid) => String(jid || '').split('@')[0].split(':')[0];
 
 function parseQuoteList(raw) {
   return String(raw || '')
-    .split(/['\r\n,]+/)
+    .split(/[\r\n,]+/)
     .map((s) => s.trim())
     .filter(Boolean);
 }
@@ -112,19 +113,28 @@ function formatCountStyle(style, countVal) {
   return `${tpl} ${countVal}`;
 }
 
+/**
+ * Sandwich Top Name layout:
+ * - Top Name ON:  TopName -> Tags -> TopName -> Line -> Count
+ * - Top Name OFF: Tags -> Line -> Count
+ */
 function formatOutgoingText({ tagText, topNameEnabled, topName, lineText, countEnabled, countStyle, countVal }) {
-  const headerParts = [];
-  if (topNameEnabled && String(topName || '').trim()) {
-    headerParts.push(String(topName).trim());
-  }
-  if (String(tagText || '').trim()) {
-    headerParts.push(String(tagText).trim());
+  const cleanName = String(topName || '').trim();
+  const cleanTags = String(tagText || '').trim();
+  const cleanLine = String(lineText || '').trim();
+
+  const blocks = [];
+  if (topNameEnabled && cleanName) {
+    blocks.push(cleanName);
+    if (cleanTags) blocks.push(cleanTags);
+    blocks.push(cleanName);
+  } else if (cleanTags) {
+    blocks.push(cleanTags);
   }
 
-  let body = [headerParts.join(' '), String(lineText || '').trim()]
-    .filter(Boolean)
-    .join('\n');
+  if (cleanLine) blocks.push(cleanLine);
 
+  let body = blocks.join('\n');
   if (countEnabled) {
     const countLine = formatCountStyle(countStyle, countVal);
     body = body ? `${body}\n\n${countLine}` : countLine;
@@ -150,15 +160,46 @@ function loadSavedState() {
 
 const persisted = loadSavedState();
 let savedLines = Array.isArray(persisted?.lines) ? persisted.lines : [];
-let pairedNumbers = Array.isArray(persisted?.pairedNumbers) ? persisted.pairedNumbers : [];
+let pairedNumbers = Array.isArray(persisted?.pairedNumbers)
+  ? persisted.pairedNumbers.map(normalizeNum).filter(Boolean)
+  : [];
 
 let msgCounter = Number(persisted?.msgCounter || 0);
 let countEnabled = Boolean(persisted?.countEnabled ?? true);
 let countStyle = String(persisted?.countStyle || '(count)');
 
+const sessions = new Map();
+
+function getSessionEntry(phone) {
+  const clean = normalizeNum(phone);
+  if (!sessions.has(clean)) {
+    sessions.set(clean, {
+      phone: clean,
+      sock: null,
+      status: 'Offline',
+      connectedNumber: clean,
+      isConnecting: false,
+      pendingPhone: clean
+    });
+  }
+  return sessions.get(clean);
+}
+
+function getActiveSock(preferredPhone = null) {
+  if (preferredPhone) {
+    const entry = sessions.get(normalizeNum(preferredPhone));
+    if (entry && entry.status === 'Online' && entry.sock) return entry;
+  }
+  for (const entry of sessions.values()) {
+    if (entry.status === 'Online' && entry.sock) return entry;
+  }
+  return null;
+}
+
 let gcJob = persisted?.gcJob?.active
   ? {
       active: true,
+      senderPhone: normalizeNum(persisted.gcJob.senderPhone || ''),
       rawTarget: persisted.gcJob.rawTarget || '',
       groupJid: persisted.gcJob.groupJid || null,
       tagNumbers: Array.isArray(persisted.gcJob.tagNumbers) ? persisted.gcJob.tagNumbers : [],
@@ -174,6 +215,7 @@ let gcJob = persisted?.gcJob?.active
 let dmJob = persisted?.dmJob?.active
   ? {
       active: true,
+      senderPhone: normalizeNum(persisted.dmJob.senderPhone || ''),
       dmJids: Array.isArray(persisted.dmJob.dmJids) ? persisted.dmJob.dmJids : [],
       targetName: String(persisted.dmJob.targetName || '').trim(),
       topNameEnabled: Boolean(persisted.dmJob.topNameEnabled),
@@ -196,6 +238,7 @@ function saveStateToDisk() {
       gcJob: gcJob
         ? {
             active: gcJob.active,
+            senderPhone: gcJob.senderPhone || '',
             rawTarget: gcJob.rawTarget,
             groupJid: gcJob.groupJid,
             tagNumbers: gcJob.tagNumbers,
@@ -208,6 +251,7 @@ function saveStateToDisk() {
       dmJob: dmJob
         ? {
             active: dmJob.active,
+            senderPhone: dmJob.senderPhone || '',
             dmJids: dmJob.dmJids,
             targetName: dmJob.targetName || '',
             topNameEnabled: Boolean(dmJob.topNameEnabled),
@@ -221,10 +265,20 @@ function saveStateToDisk() {
   } catch {}
 }
 
+function recordPairedNumber(num) {
+  const clean = normalizeNum(num);
+  if (!clean) return;
+  if (!pairedNumbers.includes(clean)) {
+    pairedNumbers.push(clean);
+    saveStateToDisk();
+  }
+}
+
 let appState = {
   brand: PANEL_BRAND,
   status: 'Offline',
   connectedNumber: 'Not Connected',
+  accounts: [],
   pairedNumbers,
   onlineCount: 0,
   offlineCount: pairedNumbers.length,
@@ -243,27 +297,36 @@ let appState = {
   dmTopNameEnabled: Boolean(dmJob?.topNameEnabled)
 };
 
-function recordPairedNumber(num) {
-  const clean = normalizeNum(num);
-  if (!clean) return;
-  if (!pairedNumbers.includes(clean)) {
-    pairedNumbers.push(clean);
-    saveStateToDisk();
-  }
-}
-
 function broadcastState() {
-  const isOnline = appState.status === 'Online';
-  const liveNum = isOnline ? normalizeNum(appState.connectedNumber) : '';
   const uniqueNums = new Set(pairedNumbers.map(normalizeNum).filter(Boolean));
-  if (liveNum) uniqueNums.add(liveNum);
+  for (const [k, s] of sessions.entries()) {
+    if (k) uniqueNums.add(k);
+    if (s.status === 'Online' && s.connectedNumber) {
+      uniqueNums.add(normalizeNum(s.connectedNumber));
+    }
+  }
+  pairedNumbers = [...uniqueNums];
 
-  const onlineCount = isOnline ? 1 : 0;
-  const offlineCount = Math.max(0, uniqueNums.size - onlineCount);
+  const accounts = pairedNumbers.map((phone) => {
+    const entry = sessions.get(phone);
+    const isOnline = entry?.status === 'Online';
+    return {
+      phone,
+      status: isOnline ? 'Online' : 'Offline',
+      connectedNumber: entry?.connectedNumber || phone
+    };
+  });
 
-  appState.pairedNumbers = [...uniqueNums];
+  const onlineAccounts = accounts.filter((a) => a.status === 'Online');
+  const onlineCount = onlineAccounts.length;
+  const offlineCount = Math.max(0, accounts.length - onlineCount);
+
+  appState.accounts = accounts;
+  appState.pairedNumbers = pairedNumbers;
   appState.onlineCount = onlineCount;
   appState.offlineCount = offlineCount;
+  appState.status = onlineCount > 0 ? 'Online' : 'Offline';
+  appState.connectedNumber = onlineAccounts[0]?.connectedNumber || 'Not Connected';
   appState.lineCount = savedLines.length;
   appState.msgCounter = msgCounter;
   appState.countEnabled = countEnabled;
@@ -279,11 +342,7 @@ function broadcastState() {
   io.emit('status_update', appState);
 }
 
-let sock = null;
-let isConnecting = false;
-let pendingPhone = null;
-
-async function resolveGroupJid(rawTarget) {
+async function resolveGroupJid(rawTarget, senderSock) {
   const input = String(rawTarget || '').trim();
   if (!input) return null;
 
@@ -294,20 +353,18 @@ async function resolveGroupJid(rawTarget) {
   const inviteMatch = input.match(
     /(?:https?:\/\/)?(?:chat\.whatsapp\.com|whatsapp\.com\/invite)\/([A-Za-z0-9_-]{6,})/
   );
-  if (inviteMatch && sock) {
+  if (inviteMatch && senderSock) {
     const code = inviteMatch[1];
     try {
-      const info = await sock.groupGetInviteInfo(code);
+      const info = await senderSock.groupGetInviteInfo(code);
       if (info?.id) return info.id;
     } catch {}
-
     try {
-      const joinedId = await sock.groupAcceptInvite(code);
+      const joinedId = await senderSock.groupAcceptInvite(code);
       if (joinedId) return joinedId;
     } catch {}
-
     try {
-      const groups = await sock.groupFetchAllParticipating();
+      const groups = await senderSock.groupFetchAllParticipating();
       const matched = Object.values(groups || {}).find(
         (g) => String(g?.subject || '').toLowerCase() === input.toLowerCase()
       );
@@ -318,7 +375,7 @@ async function resolveGroupJid(rawTarget) {
   return null;
 }
 
-async function buildGroupMentions(groupJid, rawTagInputs) {
+async function buildGroupMentions(groupJid, rawTagInputs, senderSock) {
   const cleanNums = (Array.isArray(rawTagInputs) ? rawTagInputs : [])
     .map(normalizeNum)
     .filter((n) => n.length >= 7);
@@ -327,7 +384,7 @@ async function buildGroupMentions(groupJid, rawTagInputs) {
 
   let participants = [];
   try {
-    const meta = await sock.groupMetadata(groupJid);
+    const meta = await senderSock.groupMetadata(groupJid);
     participants = Array.isArray(meta?.participants) ? meta.participants : [];
   } catch (err) {
     logEvent('error', `[GROUP META ERR] ${err.message}`);
@@ -340,16 +397,11 @@ async function buildGroupMentions(groupJid, rawTagInputs) {
 
   for (const num of cleanNums) {
     let matchedParticipant = null;
-
     for (const p of participants) {
       const candidates = [p?.jid, p?.id, p?.lid, p?.phoneNumber].filter(Boolean);
       const hit = candidates.some((c) => {
         const key = jidKey(c);
-        return (
-          key === num ||
-          (key.length >= 7 && num.endsWith(key)) ||
-          (num.length >= 7 && key.endsWith(num))
-        );
+        return key === num || (key.length >= 7 && num.endsWith(key)) || (num.length >= 7 && key.endsWith(num));
       });
       if (hit) {
         matchedParticipant = p;
@@ -377,17 +429,17 @@ async function buildGroupMentions(groupJid, rawTagInputs) {
   return { tagText: tagLabels.join(' '), mentions, matchedCount, details };
 }
 
-async function sendLineWithCustomGap(targetJid, text, mentions = [], customDelayMs = 5000) {
-  if (!sock || appState.status !== 'Online') return false;
+async function sendLineWithCustomGap(senderEntry, targetJid, text, mentions = [], customDelayMs = 5000) {
+  if (!senderEntry?.sock || senderEntry.status !== 'Online') return false;
   try {
     const typingWait = Math.min(1800, Math.max(250, Math.floor(customDelayMs * 0.35)));
-    await sock.sendPresenceUpdate('composing', targetJid).catch(() => {});
+    await senderEntry.sock.sendPresenceUpdate('composing', targetJid).catch(() => {});
     await delay(typingWait);
-    await sock.sendPresenceUpdate('paused', targetJid).catch(() => {});
-    await sock.sendMessage(targetJid, mentions.length ? { text, mentions } : { text });
+    await senderEntry.sock.sendPresenceUpdate('paused', targetJid).catch(() => {});
+    await senderEntry.sock.sendMessage(targetJid, mentions.length ? { text, mentions } : { text });
     return true;
   } catch (err) {
-    logEvent('error', `[SEND ERROR] ${err.message}`);
+    logEvent('error', `[SEND ERROR +${senderEntry.phone}] ${err.message}`);
     return false;
   }
 }
@@ -398,13 +450,13 @@ function runGcInterval() {
 
   gcJob.timer = setInterval(async () => {
     if (!gcJob || !gcJob.active || gcJob.busy) return;
-    if (!sock || appState.status !== 'Online') return;
-    if (!savedLines.length) return;
+    const sender = getActiveSock(gcJob.senderPhone);
+    if (!sender || !savedLines.length) return;
 
     gcJob.busy = true;
     try {
       if (!gcJob.groupJid && gcJob.rawTarget) {
-        gcJob.groupJid = await resolveGroupJid(gcJob.rawTarget);
+        gcJob.groupJid = await resolveGroupJid(gcJob.rawTarget, sender.sock);
         saveStateToDisk();
       }
       if (!gcJob.groupJid) {
@@ -421,7 +473,8 @@ function runGcInterval() {
 
       const { tagText, mentions, details } = await buildGroupMentions(
         gcJob.groupJid,
-        gcJob.tagNumbers
+        gcJob.tagNumbers,
+        sender.sock
       );
 
       const finalMsg = formatOutgoingText({
@@ -434,11 +487,11 @@ function runGcInterval() {
         countVal: msgCounter
       });
 
-      const sent = await sendLineWithCustomGap(gcJob.groupJid, finalMsg, mentions, gcJob.delayMs);
+      const sent = await sendLineWithCustomGap(sender, gcJob.groupJid, finalMsg, mentions, gcJob.delayMs);
       if (sent) {
         broadcastState();
         const tagInfo = details.length ? ` | ${details.join(', ')}` : '';
-        logEvent('success', `[GC #${msgCounter} @${gcJob.delayMs}ms] Line #${currentLineNum}${tagInfo}`);
+        logEvent('success', `[GC #${msgCounter} +${sender.phone}] Line #${currentLineNum}${tagInfo}`);
       }
     } finally {
       gcJob.busy = false;
@@ -452,8 +505,8 @@ function runDmInterval() {
 
   dmJob.timer = setInterval(async () => {
     if (!dmJob || !dmJob.active || dmJob.busy) return;
-    if (!sock || appState.status !== 'Online') return;
-    if (!savedLines.length || !dmJob.dmJids.length) return;
+    const sender = getActiveSock(dmJob.senderPhone);
+    if (!sender || !savedLines.length || !dmJob.dmJids.length) return;
 
     dmJob.busy = true;
     try {
@@ -477,10 +530,10 @@ function runDmInterval() {
         countVal: msgCounter
       });
 
-      const sent = await sendLineWithCustomGap(targetJid, finalMsg, [], dmJob.delayMs);
+      const sent = await sendLineWithCustomGap(sender, targetJid, finalMsg, [], dmJob.delayMs);
       if (sent) {
         broadcastState();
-        logEvent('success', `[DM #${msgCounter} @${dmJob.delayMs}ms] Line #${currentLineNum} -> ${jidKey(targetJid)}`);
+        logEvent('success', `[DM #${msgCounter} +${sender.phone}] Line #${currentLineNum} -> ${jidKey(targetJid)}`);
       }
     } finally {
       dmJob.busy = false;
@@ -488,19 +541,24 @@ function runDmInterval() {
   }, dmJob.delayMs);
 }
 
-async function connectWhatsApp(phone = null) {
-  if (phone) {
-    pendingPhone = normalizeNum(phone);
-    recordPairedNumber(pendingPhone);
-  }
-  if (isConnecting) return;
-  isConnecting = true;
+async function connectWhatsAppForPhone(phone, requestPair = false) {
+  const clean = normalizeNum(phone);
+  if (!clean || clean.length < 10) return;
+
+  recordPairedNumber(clean);
+  const entry = getSessionEntry(clean);
+  if (requestPair) entry.pendingPhone = clean;
+  if (entry.isConnecting) return;
+  entry.isConnecting = true;
+
+  const authPath = path.join(SESSION_DIR, clean);
+  fs.mkdirSync(authPath, { recursive: true });
 
   try {
-    const { state, saveCreds } = await useMultiFileAuthState(SESSION_DIR);
+    const { state, saveCreds } = await useMultiFileAuthState(authPath);
     const { version } = await fetchLatestBaileysVersion();
 
-    sock = makeWASocket({
+    const sock = makeWASocket({
       version,
       logger: pino({ level: 'silent' }),
       auth: {
@@ -514,6 +572,7 @@ async function connectWhatsApp(phone = null) {
       keepAliveIntervalMs: 25000
     });
 
+    entry.sock = sock;
     sock.ev.on('creds.update', saveCreds);
     let pairAsked = false;
 
@@ -521,58 +580,72 @@ async function connectWhatsApp(phone = null) {
       if (
         !state.creds.registered &&
         !pairAsked &&
-        pendingPhone &&
+        entry.pendingPhone &&
         (connection === 'connecting' || connection === 'open' || !connection)
       ) {
         pairAsked = true;
         try {
           await delay(3000);
-          let code = await sock.requestPairingCode(pendingPhone);
+          let code = await sock.requestPairingCode(entry.pendingPhone);
           code = code?.match(/.{1,4}/g)?.join('-') || code;
-          logEvent('success', `[PAIRING] Code ready for +${pendingPhone}.`);
-          io.emit('pairing_code', code);
+          logEvent('success', `[PAIRING +${entry.pendingPhone}] Code ready.`);
+          io.emit('pairing_code', { phone: entry.pendingPhone, code });
         } catch (err) {
           pairAsked = false;
-          logEvent('error', `[PAIRING FAILED] ${err.message}`);
+          logEvent('error', `[PAIRING FAILED +${entry.pendingPhone}] ${err.message}`);
         }
       }
 
       if (connection === 'open') {
-        isConnecting = false;
-        pendingPhone = null;
-        const num = sock.user?.id ? jidKey(sock.user.id) : 'Connected';
+        entry.isConnecting = false;
+        entry.pendingPhone = null;
+        const num = sock.user?.id ? jidKey(sock.user.id) : clean;
+        entry.connectedNumber = num;
+        entry.status = 'Online';
         recordPairedNumber(num);
-        appState.status = 'Online';
-        appState.connectedNumber = num;
         broadcastState();
-        logEvent('success', `[ONLINE] Connected (+${num}).`);
+        logEvent('success', `[ONLINE] +${num} connected.`);
 
         if (gcJob?.active) runGcInterval();
         if (dmJob?.active) runDmInterval();
       }
 
       if (connection === 'close') {
-        isConnecting = false;
+        entry.isConnecting = false;
         pairAsked = false;
+        entry.sock = null;
         const code = lastDisconnect?.error?.output?.statusCode;
-        appState.status = 'Offline';
-        appState.connectedNumber = 'Not Connected';
+        entry.status = 'Offline';
         broadcastState();
-        logEvent('error', `[OFFLINE] Closed (${code || 'N/A'}).`);
+        logEvent('error', `[OFFLINE +${clean}] Closed (${code || 'N/A'}).`);
 
         if (code !== DisconnectReason.loggedOut) {
-          setTimeout(() => connectWhatsApp(pendingPhone), 7000);
+          setTimeout(() => connectWhatsAppForPhone(clean, false), 7000);
         } else {
-          pendingPhone = null;
-          if (fs.existsSync(SESSION_DIR)) fs.rmSync(SESSION_DIR, { recursive: true, force: true });
-          logEvent('info', '[SESSION] Logged out.');
+          entry.pendingPhone = null;
+          if (fs.existsSync(authPath)) fs.rmSync(authPath, { recursive: true, force: true });
+          logEvent('info', `[SESSION +${clean}] Logged out.`);
         }
       }
     });
   } catch (err) {
-    isConnecting = false;
-    logEvent('error', `[SOCKET ERROR] ${err.message}`);
-    setTimeout(() => connectWhatsApp(pendingPhone), 7000);
+    entry.isConnecting = false;
+    logEvent('error', `[SOCKET ERROR +${clean}] ${err.message}`);
+    setTimeout(() => connectWhatsAppForPhone(clean, false), 7000);
+  }
+}
+
+function restorePersistedSessions() {
+  if (!fs.existsSync(SESSION_DIR)) return;
+  const entries = fs.readdirSync(SESSION_DIR, { withFileTypes: true });
+  for (const d of entries) {
+    if (!d.isDirectory()) continue;
+    const phone = normalizeNum(d.name);
+    if (!phone) continue;
+    if (fs.existsSync(path.join(SESSION_DIR, d.name, 'creds.json'))) {
+      recordPairedNumber(phone);
+      connectWhatsAppForPhone(phone, false);
+    }
   }
 }
 
@@ -590,31 +663,38 @@ io.on('connection', (socket) => {
   socket.on('pair_bot', async ({ phone }) => {
     const clean = normalizeNum(phone);
     if (!clean || clean.length < 10) {
-      return logEvent('error', '[ERROR] Enter number.');
+      return logEvent('error', '[ERROR] Enter valid number.');
     }
     recordPairedNumber(clean);
     broadcastState();
     logEvent('info', `[PAIRING] Generating code for +${clean}...`);
-    await connectWhatsApp(clean);
+    await connectWhatsAppForPhone(clean, true);
   });
 
-  socket.on('logout_bot', async () => {
-    if (gcJob?.timer) clearInterval(gcJob.timer);
-    if (dmJob?.timer) clearInterval(dmJob.timer);
-    gcJob = null;
-    dmJob = null;
+  socket.on('logout_bot', async ({ phone } = {}) => {
+    const target = normalizeNum(phone) || [...sessions.keys()][0] || '';
+    if (!target) return;
+
+    const entry = sessions.get(target);
+    if (entry?.sock) {
+      try { await entry.sock.logout(); } catch {}
+    }
+    const authPath = path.join(SESSION_DIR, target);
+    if (fs.existsSync(authPath)) fs.rmSync(authPath, { recursive: true, force: true });
+    sessions.delete(target);
+    pairedNumbers = pairedNumbers.filter((n) => n !== target);
     saveStateToDisk();
 
-    pendingPhone = null;
-    if (sock) {
-      try { await sock.logout(); } catch {}
-      sock = null;
+    if (![...sessions.values()].some((s) => s.status === 'Online')) {
+      if (gcJob?.timer) clearInterval(gcJob.timer);
+      if (dmJob?.timer) clearInterval(dmJob.timer);
+      gcJob = null;
+      dmJob = null;
+      saveStateToDisk();
     }
-    if (fs.existsSync(SESSION_DIR)) fs.rmSync(SESSION_DIR, { recursive: true, force: true });
-    appState.status = 'Offline';
-    appState.connectedNumber = 'Not Connected';
+
     broadcastState();
-    logEvent('info', '[LOGOUT] Logged out.');
+    logEvent('info', `[LOGOUT] +${target} unlinked.`);
   });
 
   socket.on('upload_lines', ({ lines }) => {
@@ -636,15 +716,16 @@ io.on('connection', (socket) => {
     logEvent('info', `[COUNT] ${countEnabled ? 'ON' : 'OFF'} | Style: ${countStyle} | Value: ${msgCounter}`);
   });
 
-  socket.on('start_gc_loop', async ({ gcTarget, tagNumbers, targetName, topNameEnabled, delayMs, lines }) => {
+  socket.on('start_gc_loop', async ({ senderPhone, gcTarget, tagNumbers, targetName, topNameEnabled, delayMs, lines }) => {
     if (Array.isArray(lines) && lines.length) {
       savedLines = lines.map((l) => String(l).trim()).filter(Boolean);
     }
     if (!savedLines.length) return logEvent('error', '[ERROR] Upload .txt file first.');
-    if (!sock || appState.status !== 'Online') return logEvent('error', '[ERROR] Pair WhatsApp first.');
+    const sender = getActiveSock(senderPhone);
+    if (!sender) return logEvent('error', '[ERROR] Pair WhatsApp first.');
 
     const rawTarget = String(gcTarget || '').trim();
-    const resolvedJid = await resolveGroupJid(rawTarget);
+    const resolvedJid = await resolveGroupJid(rawTarget, sender.sock);
     if (!resolvedJid) return logEvent('error', '[ERROR] Invalid target.');
 
     const parsedTags = Array.isArray(tagNumbers) ? tagNumbers : parseQuoteList(tagNumbers);
@@ -656,6 +737,7 @@ io.on('connection', (socket) => {
 
     gcJob = {
       active: true,
+      senderPhone: sender.phone,
       rawTarget,
       groupJid: resolvedJid,
       tagNumbers: cleanTags,
@@ -670,7 +752,7 @@ io.on('connection', (socket) => {
     saveStateToDisk();
     broadcastState();
     runGcInterval();
-    logEvent('success', `[GC START] ${resolvedJid} | Delay: ${customMs}ms`);
+    logEvent('success', `[GC START +${sender.phone}] ${resolvedJid} | Delay: ${customMs}ms`);
   });
 
   socket.on('update_gc_target_name', ({ targetName, topNameEnabled }) => {
@@ -706,12 +788,13 @@ io.on('connection', (socket) => {
     logEvent('info', '[GC STOP] Stopped.');
   });
 
-  socket.on('start_dm_loop', ({ dmNumbers, targetName, topNameEnabled, delayMs, lines }) => {
+  socket.on('start_dm_loop', ({ senderPhone, dmNumbers, targetName, topNameEnabled, delayMs, lines }) => {
     if (Array.isArray(lines) && lines.length) {
       savedLines = lines.map((l) => String(l).trim()).filter(Boolean);
     }
     if (!savedLines.length) return logEvent('error', '[ERROR] Upload .txt file first.');
-    if (!sock || appState.status !== 'Online') return logEvent('error', '[ERROR] Pair WhatsApp first.');
+    const sender = getActiveSock(senderPhone);
+    if (!sender) return logEvent('error', '[ERROR] Pair WhatsApp first.');
 
     const parsedNums = Array.isArray(dmNumbers) ? dmNumbers : parseQuoteList(dmNumbers);
     const cleanNumbers = parsedNums.map(normalizeNum).filter((n) => n.length >= 7);
@@ -724,6 +807,7 @@ io.on('connection', (socket) => {
 
     dmJob = {
       active: true,
+      senderPhone: sender.phone,
       dmJids,
       targetName: cleanTargetName,
       topNameEnabled: Boolean(topNameEnabled),
@@ -737,7 +821,7 @@ io.on('connection', (socket) => {
     saveStateToDisk();
     broadcastState();
     runDmInterval();
-    logEvent('success', `[DM START] ${dmJids.length} target(s) | Delay: ${customMs}ms`);
+    logEvent('success', `[DM START +${sender.phone}] ${dmJids.length} target(s) | Delay: ${customMs}ms`);
   });
 
   socket.on('update_dm_target_name', ({ targetName, topNameEnabled }) => {
@@ -774,9 +858,7 @@ io.on('connection', (socket) => {
   });
 });
 
-if (fs.existsSync(path.join(SESSION_DIR, 'creds.json'))) {
-  connectWhatsApp();
-}
+restorePersistedSessions();
 
 setInterval(() => {
   const url = process.env.RENDER_EXTERNAL_URL || `http://127.0.0.1:${PORT}`;
