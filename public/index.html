@@ -25,7 +25,7 @@
 
     body {
       background:
-        radial-gradient(ellipse 75% 40% at 50% -6%, rgba(225, 29, 72, 0.19), transparent 72%),
+        radial-gradient(ellipse 75% 40% at 50% -6%, rgba(225, 29, 72, 0.2), transparent 72%),
         var(--void);
       color: var(--text);
       font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -61,6 +61,32 @@
       100% { transform: translate3d(var(--drift, 28px), -105vh, 0) scale(1.25); opacity: 0; }
     }
 
+    /* Global tap shockwave ring */
+    .tap-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 60;
+      overflow: hidden;
+    }
+
+    .tap-ring {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      margin: -12px 0 0 -12px;
+      border-radius: 50%;
+      border: 1.5px solid var(--ember);
+      box-shadow: 0 0 16px rgba(225, 29, 72, 0.55), inset 0 0 8px rgba(245, 158, 11, 0.35);
+      animation: tapRingOut 0.58s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes tapRingOut {
+      0% { transform: scale(0.25); opacity: 0.95; }
+      60% { border-color: var(--gold); }
+      100% { transform: scale(3.4); opacity: 0; }
+    }
+
     /* Login gate with Bleach seal */
     .gate {
       position: relative;
@@ -74,7 +100,7 @@
     .gate-card {
       position: relative;
       width: 100%;
-      max-width: 400px;
+      max-width: 404px;
       background: linear-gradient(180deg, #110c11 0%, #070709 100%);
       border: 1px solid var(--line);
       border-top: 2px solid var(--crimson);
@@ -104,6 +130,16 @@
       border-top-color: var(--err);
     }
 
+    .gate-card.unlocking {
+      animation: gateBreak 0.42s cubic-bezier(0.7, 0, 0.84, 0) forwards;
+    }
+
+    @keyframes gateBreak {
+      0% { opacity: 1; transform: scale(1); filter: brightness(1); }
+      55% { opacity: 1; transform: scale(1.04); filter: brightness(1.45); }
+      100% { opacity: 0; transform: scale(0.94) translateY(-14px); filter: brightness(0.4); }
+    }
+
     @keyframes gateEnter {
       from { opacity: 0; transform: translateY(18px) scale(0.97); }
       to { opacity: 1; transform: translateY(0) scale(1); }
@@ -119,8 +155,8 @@
 
     .seal-wrap {
       position: relative;
-      width: 124px;
-      height: 124px;
+      width: 126px;
+      height: 126px;
       margin: 0 auto 14px;
       display: grid;
       place-items: center;
@@ -131,26 +167,26 @@
       position: absolute;
       inset: 6px;
       border-radius: 50%;
-      background: radial-gradient(circle, rgba(225, 29, 72, 0.24) 0%, transparent 70%);
+      background: radial-gradient(circle, rgba(225, 29, 72, 0.25) 0%, transparent 70%);
       animation: haloBreath 3.2s ease-in-out infinite;
     }
 
     @keyframes haloBreath {
       0%, 100% { transform: scale(0.92); opacity: 0.55; }
-      50% { transform: scale(1.12); opacity: 1; }
+      50% { transform: scale(1.14); opacity: 1; }
     }
 
     .seal-svg {
-      width: 124px;
-      height: 124px;
+      width: 126px;
+      height: 126px;
       animation: sealSpin 15s linear infinite;
       filter: drop-shadow(0 0 14px rgba(225, 29, 72, 0.55));
       transition: transform 0.35s ease;
     }
 
     .seal-wrap.boost .seal-svg {
-      animation-duration: 2.2s;
-      filter: drop-shadow(0 0 24px rgba(245, 158, 11, 0.8));
+      animation-duration: 1.8s;
+      filter: drop-shadow(0 0 26px rgba(245, 158, 11, 0.9));
     }
 
     .seal-core {
@@ -166,7 +202,7 @@
 
     @keyframes corePulse {
       0%, 100% { transform: rotate(45deg) scale(0.9); }
-      50% { transform: rotate(225deg) scale(1.22); }
+      50% { transform: rotate(225deg) scale(1.25); }
     }
 
     @keyframes sealSpin {
@@ -194,7 +230,7 @@
       margin-bottom: 20px;
     }
 
-    .field { position: relative; margin-bottom: 13px; }
+    .field { position: relative; margin-bottom: 14px; }
     .field label {
       display: block;
       font-size: 0.69rem;
@@ -210,35 +246,70 @@
       position: relative;
       display: flex;
       align-items: center;
+      overflow: hidden;
+      border-radius: 12px;
     }
 
-    .pass-wrap input { padding-right: 44px; }
+    .pass-wrap input { padding-right: 46px; }
+
+    /* Scanning crimson beam across password field on focus */
+    .pass-wrap::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 56px;
+      left: -60px;
+      background: linear-gradient(90deg, transparent, rgba(251, 113, 133, 0.22), transparent);
+      pointer-events: none;
+      opacity: 0;
+    }
+    .pass-wrap:focus-within::after {
+      opacity: 1;
+      animation: passScan 2.4s ease-in-out infinite;
+    }
+    @keyframes passScan {
+      0% { left: -60px; }
+      100% { left: 105%; }
+    }
 
     .eye-btn {
       position: absolute;
-      right: 8px;
-      width: 32px;
-      height: 32px;
+      right: 7px;
+      width: 34px;
+      height: 34px;
       border-radius: 9px;
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--dim);
+      border: 1px solid rgba(251, 113, 133, 0.22);
+      background: rgba(16, 16, 21, 0.85);
+      color: var(--ember);
       display: grid;
       place-items: center;
       cursor: pointer;
-      transition: color 0.2s, background 0.2s, transform 0.15s;
+      z-index: 2;
+      transition: transform 0.16s, background 0.2s, box-shadow 0.2s;
     }
-    .eye-btn:hover { color: var(--ember); background: rgba(225, 29, 72, 0.12); }
-    .eye-btn:active { transform: scale(0.88); }
+    .eye-btn:hover { background: rgba(225, 29, 72, 0.22); box-shadow: 0 0 12px rgba(225, 29, 72, 0.35); }
+    .eye-btn:active { transform: scale(0.84) rotate(-12deg); }
 
-    .sigil-bar {
-      height: 2px;
-      width: 0%;
-      margin-top: 6px;
+    /* Segmented password key-cells */
+    .pass-cells {
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      gap: 4px;
+      margin-top: 7px;
+    }
+    .pass-cell {
+      height: 4px;
       border-radius: 999px;
+      background: var(--rail);
+      border: 1px solid var(--line);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s, box-shadow 0.25s;
+    }
+    .pass-cell.lit {
       background: linear-gradient(90deg, var(--crimson), var(--gold));
-      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
-      box-shadow: 0 0 10px rgba(225, 29, 72, 0.6);
+      border-color: var(--ember);
+      transform: scaleY(1.45);
+      box-shadow: 0 0 10px rgba(225, 29, 72, 0.7);
     }
 
     input, textarea {
@@ -267,6 +338,11 @@
       max-width: 1120px;
       margin: 0 auto;
       padding: 18px 16px 44px;
+      animation: shellRise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes shellRise {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
     }
 
     .topbar {
@@ -301,17 +377,23 @@
       background: var(--rail);
       border: 1px solid var(--line);
       color: var(--text);
-      transition: transform 0.2s ease;
+      transition: transform 0.2s ease, box-shadow 0.25s ease;
     }
-    .chip.ok { color: var(--ok); border-color: rgba(34, 197, 94, 0.4); }
+    .chip.ok { color: var(--ok); border-color: rgba(34, 197, 94, 0.45); animation: pulseOk 2.6s ease-in-out infinite; }
     .chip.err { color: var(--err); border-color: rgba(244, 63, 94, 0.4); }
+    .chip.pulse-hit { transform: scale(1.14); box-shadow: 0 0 16px rgba(251, 113, 133, 0.55); }
 
-    /* Segmented tabs with sliding touch pill */
+    @keyframes pulseOk {
+      0%, 100% { box-shadow: 0 0 0 rgba(34, 197, 94, 0); }
+      50% { box-shadow: 0 0 12px rgba(34, 197, 94, 0.25); }
+    }
+
+    /* Segmented tabs with sliding indicator */
     .tabs {
       position: relative;
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 6px;
       margin: 14px 0;
       padding: 6px;
       background: var(--obsidian);
@@ -319,8 +401,23 @@
       border-radius: 999px;
     }
 
+    .tab-slider {
+      position: absolute;
+      top: 6px;
+      bottom: 6px;
+      left: 6px;
+      width: 120px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, var(--crimson), #9f1239);
+      box-shadow: 0 0 22px rgba(225, 29, 72, 0.42);
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), width 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+      z-index: 0;
+    }
+
     .tab-btn {
       position: relative;
+      z-index: 1;
       overflow: hidden;
       background: transparent;
       color: var(--dim);
@@ -332,24 +429,19 @@
       letter-spacing: 0.09em;
       text-transform: uppercase;
       cursor: pointer;
-      transition: color 0.22s, background 0.22s, transform 0.14s;
+      transition: color 0.22s, transform 0.14s;
     }
-
-    .tab-btn:active { transform: scale(0.94); }
-    .tab-btn.active {
-      background: linear-gradient(135deg, var(--crimson), #9f1239);
-      color: #fff;
-      box-shadow: 0 0 20px rgba(225, 29, 72, 0.35);
-    }
+    .tab-btn:active { transform: scale(0.93); }
+    .tab-btn.active { color: #fff; }
 
     .pane { display: none; }
     .pane.active {
       display: block;
-      animation: paneReveal 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation: paneReveal 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
     @keyframes paneReveal {
-      from { opacity: 0; transform: translateY(10px) scale(0.99); }
+      from { opacity: 0; transform: translateY(12px) scale(0.99); }
       to { opacity: 1; transform: translateY(0) scale(1); }
     }
 
@@ -362,12 +454,18 @@
       padding: 18px;
       margin-bottom: 14px;
       transition: border-color 0.22s, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s;
+      animation: cardStagger 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
-    .surface:hover { border-color: rgba(251, 113, 133, 0.35); }
+    .surface:nth-child(2) { animation-delay: 0.06s; }
+    @keyframes cardStagger {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .surface:hover { border-color: rgba(251, 113, 133, 0.38); }
     .surface.touched {
-      transform: scale(0.985);
+      transform: scale(0.984);
       border-color: var(--crimson);
-      box-shadow: 0 0 28px rgba(225, 29, 72, 0.22);
+      box-shadow: 0 0 30px rgba(225, 29, 72, 0.24);
     }
 
     .surface-head {
@@ -403,7 +501,7 @@
       cursor: pointer;
       transition: border-color 0.2s, transform 0.14s;
     }
-    .switch-row:active { transform: scale(0.98); }
+    .switch-row:active { transform: scale(0.975); }
     .switch-row span { font-size: 0.82rem; font-weight: 700; color: var(--text); }
     .switch-row input { display: none; }
 
@@ -428,9 +526,9 @@
       transition: 0.25s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .switch-row input:checked + .track {
-      background: rgba(225, 29, 72, 0.32);
+      background: rgba(225, 29, 72, 0.34);
       border-color: var(--crimson);
-      box-shadow: 0 0 14px rgba(225, 29, 72, 0.35);
+      box-shadow: 0 0 14px rgba(225, 29, 72, 0.38);
     }
     .switch-row input:checked + .track::after {
       transform: translateX(20px);
@@ -453,18 +551,18 @@
       transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), filter 0.18s, box-shadow 0.2s;
     }
     .btn:hover { filter: brightness(1.08); }
-    .btn:active { transform: scale(0.95); }
+    .btn:active { transform: scale(0.94); }
 
     .ripple {
       position: absolute;
       border-radius: 50%;
       transform: scale(0);
-      background: rgba(255, 255, 255, 0.34);
-      animation: rippleBurst 0.52s ease-out forwards;
+      background: rgba(255, 255, 255, 0.36);
+      animation: rippleBurst 0.54s ease-out forwards;
       pointer-events: none;
     }
     @keyframes rippleBurst {
-      to { transform: scale(3.6); opacity: 0; }
+      to { transform: scale(3.7); opacity: 0; }
     }
 
     .btn-crimson { background: linear-gradient(135deg, var(--crimson), #9f1239); color: #fff; box-shadow: 0 6px 20px rgba(225, 29, 72, 0.28); }
@@ -484,7 +582,9 @@
       font-size: 0.82rem;
       white-space: pre-line;
       color: #fecdd3;
+      transition: box-shadow 0.25s ease;
     }
+    .ticker.flash { box-shadow: 0 0 22px rgba(225, 29, 72, 0.35); }
 
     .pair-code {
       margin-top: 12px;
@@ -513,7 +613,7 @@
       font-size: 0.83rem;
       transition: transform 0.15s ease, border-color 0.2s ease;
     }
-    .roster-cell:active { transform: scale(0.97); border-color: var(--crimson); }
+    .roster-cell:active { transform: scale(0.96); border-color: var(--crimson); }
 
     .console {
       background: #030304;
@@ -526,9 +626,11 @@
       font-size: 0.8rem;
       line-height: 1.55;
     }
-    .l-ok { color: var(--ember); }
-    .l-err { color: #fb7185; }
-    .l-info { color: var(--dim); }
+    .l-ok { color: var(--ember); animation: logFade 0.25s ease both; }
+    .l-err { color: #fb7185; animation: logFade 0.25s ease both; }
+    .l-info { color: var(--dim); animation: logFade 0.25s ease both; }
+    @keyframes logFade { from { opacity: 0; transform: translateX(-4px); } to { opacity: 1; transform: translateX(0); } }
+
     .err-msg { color: var(--err); font-size: 0.8rem; margin-top: 8px; }
     .hidden { display: none; }
 
@@ -539,6 +641,7 @@
 </head>
 <body>
   <div id="reiatsuField" class="reiatsu-field" aria-hidden="true"></div>
+  <div id="tapLayer" class="tap-layer" aria-hidden="true"></div>
 
   <!-- LOGIN GATE WITH BLEACH SEAL -->
   <section id="loginGate" class="gate">
@@ -567,10 +670,10 @@
       <div class="field">
         <label>Password</label>
         <div class="pass-wrap">
-          <input type="password" id="loginPass" placeholder="Enter password" autocomplete="current-password" oninput="updateSigilMeter()" />
+          <input type="password" id="loginPass" placeholder="Enter password" autocomplete="current-password" oninput="updatePassCells()" />
           <button type="button" class="eye-btn" id="eyeBtn" aria-label="Toggle password" onclick="togglePassVisibility()">👁</button>
         </div>
-        <div id="sigilBar" class="sigil-bar"></div>
+        <div id="passCells" class="pass-cells" aria-hidden="true"></div>
       </div>
       <button class="btn btn-crimson" style="width:100%;margin-top:8px;" onclick="doLogin()">Break Seal</button>
       <div id="loginError" class="err-msg"></div>
@@ -601,7 +704,8 @@
       </div>
     </header>
 
-    <nav class="tabs">
+    <nav id="tabsNav" class="tabs">
+      <div id="tabSlider" class="tab-slider"></div>
       <button class="tab-btn active" data-tab="pairTab" onclick="switchTab('pairTab')">Session &amp; Lines</button>
       <button class="tab-btn" data-tab="gcTab" onclick="switchTab('gcTab')">Group Matrix</button>
       <button class="tab-btn" data-tab="dmTab" onclick="switchTab('dmTab')">Direct Feed</button>
@@ -781,7 +885,7 @@
     let cachedLines = [];
     let currentCount = 0;
 
-    /* Spawn floating reiatsu embers */
+    /* Floating reiatsu embers */
     (function initSparks() {
       const field = document.getElementById('reiatsuField');
       for (let i = 0; i < 18; i++) {
@@ -795,8 +899,35 @@
       }
     })();
 
-    /* Touch ripple & surface feedback */
+    /* Segmented password cells */
+    (function initPassCells() {
+      const box = document.getElementById('passCells');
+      for (let i = 0; i < 9; i++) {
+        const cell = document.createElement('span');
+        cell.className = 'pass-cell';
+        box.appendChild(cell);
+      }
+    })();
+
+    function updatePassCells() {
+      const len = document.getElementById('loginPass').value.length;
+      const cells = document.querySelectorAll('#passCells .pass-cell');
+      cells.forEach((c, idx) => c.classList.toggle('lit', idx < len));
+      sealWrap.classList.add('boost');
+      clearTimeout(updatePassCells._t);
+      updatePassCells._t = setTimeout(() => sealWrap.classList.remove('boost'), 420);
+    }
+
+    /* Global tap ring + button ripple + surface flash */
+    const tapLayer = document.getElementById('tapLayer');
     document.addEventListener('pointerdown', (e) => {
+      const ring = document.createElement('span');
+      ring.className = 'tap-ring';
+      ring.style.left = `${e.clientX}px`;
+      ring.style.top = `${e.clientY}px`;
+      tapLayer.appendChild(ring);
+      setTimeout(() => ring.remove(), 600);
+
       const btn = e.target.closest('.btn');
       if (btn) {
         const r = document.createElement('span');
@@ -807,13 +938,13 @@
         r.style.left = `${e.clientX - rect.left - size / 2}px`;
         r.style.top = `${e.clientY - rect.top - size / 2}px`;
         btn.appendChild(r);
-        setTimeout(() => r.remove(), 540);
+        setTimeout(() => r.remove(), 560);
       }
 
       const surf = e.target.closest('.surface');
       if (surf) {
         surf.classList.add('touched');
-        setTimeout(() => surf.classList.remove('touched'), 220);
+        setTimeout(() => surf.classList.remove('touched'), 230);
       }
     });
 
@@ -834,12 +965,6 @@
       gateCard.style.transform = '';
     });
 
-    function updateSigilMeter() {
-      const len = document.getElementById('loginPass').value.length;
-      const pct = Math.min(100, Math.round((len / 9) * 100));
-      document.getElementById('sigilBar').style.width = `${pct}%`;
-    }
-
     function togglePassVisibility() {
       const inp = document.getElementById('loginPass');
       const btn = document.getElementById('eyeBtn');
@@ -847,7 +972,15 @@
       inp.type = isPass ? 'text' : 'password';
       btn.textContent = isPass ? '🙈' : '👁';
       sealWrap.classList.add('boost');
-      setTimeout(() => sealWrap.classList.remove('boost'), 700);
+      setTimeout(() => sealWrap.classList.remove('boost'), 750);
+    }
+
+    function positionSlider() {
+      const activeBtn = document.querySelector('.tab-btn.active');
+      const slider = document.getElementById('tabSlider');
+      if (!activeBtn || !slider) return;
+      slider.style.width = `${activeBtn.offsetWidth}px`;
+      slider.style.transform = `translateX(${activeBtn.offsetLeft - 6}px)`;
     }
 
     function switchTab(id) {
@@ -855,7 +988,9 @@
       document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
       document.getElementById(id).classList.add('active');
       document.querySelector(`.tab-btn[data-tab="${id}"]`).classList.add('active');
+      positionSlider();
     }
+    window.addEventListener('resize', positionSlider);
 
     function fmtCount(style, n) {
       const tpl = String(style || '(count)').trim() || '(count)';
@@ -875,6 +1010,15 @@
       document.getElementById('terminal').innerHTML = '';
     }
 
+    function flashTicker(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('flash');
+      void el.offsetWidth;
+      el.classList.add('flash');
+      setTimeout(() => el.classList.remove('flash'), 350);
+    }
+
     function syncPreviews() {
       const countOn = document.getElementById('countEnabled').checked;
       const styleVal = document.getElementById('countStyle').value;
@@ -888,12 +1032,14 @@
       let gcOut = [gcTopOn && gcName ? gcName : '', tagStr, '[line]'].filter(Boolean).join(' ');
       if (countOn) gcOut += `\n\n${fmtCount(styleVal, sampleCount)}`;
       document.getElementById('gcPreview').textContent = gcOut;
+      flashTicker('gcPreview');
 
       const dmTopOn = document.getElementById('dmTopNameEnabled').checked;
       const dmName = document.getElementById('dmTargetName').value.trim();
       let dmOut = [dmTopOn && dmName ? dmName : '', '[line]'].filter(Boolean).join(' ');
       if (countOn) dmOut += `\n\n${fmtCount(styleVal, sampleCount)}`;
       document.getElementById('dmPreview').textContent = dmOut;
+      flashTicker('dmPreview');
     }
 
     async function doLogin() {
@@ -918,7 +1064,11 @@
       }
       authToken = data.token;
       localStorage.setItem('levi_sokyoku_token', authToken);
-      setTimeout(connectSocket, 320);
+      gateCard.classList.add('unlocking');
+      setTimeout(() => {
+        gateCard.classList.remove('unlocking');
+        connectSocket();
+      }, 380);
     }
 
     async function doLogout() {
@@ -935,9 +1085,17 @@
       document.getElementById('loginGate').classList.remove('hidden');
     }
 
+    function pulseChip(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add('pulse-hit');
+      setTimeout(() => el.classList.remove('pulse-hit'), 320);
+    }
+
     function connectSocket() {
       document.getElementById('loginGate').classList.add('hidden');
       document.getElementById('mainShell').classList.remove('hidden');
+      requestAnimationFrame(positionSlider);
       if (socket) socket.disconnect();
 
       socket = io({ auth: { token: authToken } });
@@ -965,7 +1123,11 @@
         document.getElementById('linesChip').textContent = `Lines ${state.lineCount}`;
         document.getElementById('loadedLinesSub').textContent = `${state.lineCount} lines loaded`;
 
-        currentCount = Number(state.msgCounter || 0);
+        const nextCount = Number(state.msgCounter || 0);
+        if (nextCount !== currentCount) {
+          currentCount = nextCount;
+          pulseChip('countChip');
+        }
         document.getElementById('countChip').textContent = `Count ${currentCount}`;
 
         if (typeof state.countEnabled === 'boolean') {
