@@ -1,7 +1,7 @@
 {
   "name": "levi-aka-gun-panel",
   "version": "1.0.0",
-  "description": "LEVI AKA GUN WhatsApp Web Control Panel",
+  "description": "LEVI SŌKYOKU WhatsApp Web Control Panel",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
@@ -13,6 +13,6 @@
     "socket.io": "^4.7.5"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.0.0"
   }
 }
