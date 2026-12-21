@@ -60,6 +60,87 @@
       100% { transform: scale(3.4); opacity: 0; }
     }
 
+    /* Post-password breach transition overlay */
+    .breach-curtain {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      display: grid;
+      place-items: center;
+      background:
+        radial-gradient(circle at 50% 50%, rgba(225, 29, 72, 0.28), rgba(3, 3, 4, 0.97) 68%),
+        var(--void);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s ease;
+    }
+    .breach-curtain.active {
+      opacity: 1;
+      pointer-events: all;
+    }
+    .breach-beam {
+      position: absolute;
+      left: -30%;
+      right: -30%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--crimson), var(--gold), #fff, var(--gold), var(--crimson), transparent);
+      box-shadow: 0 0 28px var(--crimson), 0 0 60px rgba(245, 158, 11, 0.65);
+      transform: scaleX(0);
+      opacity: 0;
+    }
+    .breach-curtain.active .breach-beam {
+      animation: beamSlash 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes beamSlash {
+      0% { transform: scaleX(0.1) rotate(-6deg); opacity: 0; }
+      25% { transform: scaleX(1.1) rotate(-2deg); opacity: 1; }
+      75% { transform: scaleX(1.25) rotate(0deg); opacity: 1; }
+      100% { transform: scaleX(1.5) rotate(0deg); opacity: 0; }
+    }
+    .breach-ring {
+      position: absolute;
+      width: 140px;
+      height: 140px;
+      border-radius: 50%;
+      border: 2px solid var(--gold);
+      box-shadow: 0 0 36px rgba(225, 29, 72, 0.65);
+      opacity: 0;
+    }
+    .breach-curtain.active .breach-ring {
+      animation: ringExpand 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes ringExpand {
+      0% { transform: scale(0.35); opacity: 0.95; }
+      100% { transform: scale(3.4); opacity: 0; }
+    }
+    .breach-copy {
+      position: relative;
+      z-index: 2;
+      text-align: center;
+      padding: 0 20px;
+    }
+    .breach-title {
+      font-size: clamp(1.45rem, 5vw, 2.35rem);
+      font-weight: 900;
+      letter-spacing: 0.32em;
+      background: linear-gradient(90deg, #fff, var(--ember), var(--gold), #fff);
+      background-size: 220% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: textShimmer 1.2s linear infinite;
+    }
+    .breach-sub {
+      margin-top: 10px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      color: #fda4af;
+      animation: subPulse 0.85s ease-in-out infinite alternate;
+    }
+    @keyframes textShimmer { to { background-position: 220% center; } }
+    @keyframes subPulse { from { opacity: 0.45; transform: translateY(2px); } to { opacity: 1; transform: translateY(-2px); } }
+
     .gate { position: relative; z-index: 1; min-height: 100vh; display: grid; place-items: center; padding: 24px; }
     .gate-card {
       position: relative; width: 100%; max-width: 408px;
@@ -67,7 +148,6 @@
       border: 1px solid var(--line); border-top: 2px solid var(--crimson); border-radius: 24px;
       padding: 28px 24px 24px;
       box-shadow: 0 26px 75px rgba(0, 0, 0, 0.88), 0 0 48px rgba(225, 29, 72, 0.18);
-      transform-style: preserve-3d; transition: transform 0.25s ease;
       animation: gateEnter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     .gate-card.shake { animation: sealReject 0.44s both; border-top-color: var(--err); }
@@ -78,14 +158,59 @@
     }
     @keyframes gateBreak { 0% { opacity: 1; } 55% { transform: scale(1.04); filter: brightness(1.45); } 100% { opacity: 0; transform: scale(0.94) translateY(-14px); } }
 
-    .seal-wrap { position: relative; width: 126px; height: 126px; margin: 0 auto 14px; display: grid; place-items: center; cursor: pointer; }
-    .seal-halo { position: absolute; inset: 6px; border-radius: 50%; background: radial-gradient(circle, rgba(225, 29, 72, 0.26) 0%, transparent 70%); animation: haloBreath 3.2s ease-in-out infinite; }
+    /* Layered Bleach Seal + Overlay Animations */
+    .seal-wrap {
+      position: relative; width: 146px; height: 146px; margin: 0 auto 14px;
+      display: grid; place-items: center; cursor: pointer;
+    }
+    .seal-halo {
+      position: absolute; inset: 8px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(225, 29, 72, 0.28) 0%, transparent 70%);
+      animation: haloBreath 3.2s ease-in-out infinite;
+    }
+    .seal-orbit {
+      position: absolute; inset: 0; border-radius: 50%;
+      border: 1px dashed rgba(245, 158, 11, 0.42);
+      animation: sealSpinReverse 11s linear infinite;
+    }
+    .seal-orbit::before, .seal-orbit::after {
+      content: ''; position: absolute; width: 7px; height: 7px; border-radius: 50%;
+      background: var(--gold); box-shadow: 0 0 12px var(--gold);
+    }
+    .seal-orbit::before { top: -3px; left: 50%; transform: translateX(-50%); }
+    .seal-orbit::after { bottom: -3px; left: 50%; transform: translateX(-50%); background: var(--ember); box-shadow: 0 0 12px var(--crimson); }
+
+    .seal-flare {
+      position: absolute; inset: 12px; pointer-events: none;
+      background:
+        linear-gradient(90deg, transparent, rgba(251, 113, 133, 0.55), transparent) center / 100% 1.5px no-repeat,
+        linear-gradient(0deg, transparent, rgba(245, 158, 11, 0.45), transparent) center / 1.5px 100% no-repeat;
+      animation: flarePulse 2.4s ease-in-out infinite;
+    }
+    @keyframes flarePulse {
+      0%, 100% { transform: scale(0.75) rotate(0deg); opacity: 0.35; }
+      50% { transform: scale(1.14) rotate(45deg); opacity: 1; }
+    }
+
+    .seal-pulse-ring {
+      position: absolute; inset: 14px; border-radius: 50%;
+      border: 1.5px solid rgba(251, 113, 133, 0.65);
+      opacity: 0; pointer-events: none;
+    }
+    .seal-wrap.boost .seal-pulse-ring { animation: sealShock 0.9s ease-out infinite; }
+    @keyframes sealShock {
+      0% { transform: scale(0.75); opacity: 0.95; }
+      100% { transform: scale(1.42); opacity: 0; }
+    }
+
     @keyframes haloBreath { 0%, 100% { transform: scale(0.92); opacity: 0.55; } 50% { transform: scale(1.14); opacity: 1; } }
     .seal-svg { width: 126px; height: 126px; animation: sealSpin 15s linear infinite; filter: drop-shadow(0 0 14px rgba(225, 29, 72, 0.55)); }
     .seal-wrap.boost .seal-svg { animation-duration: 1.8s; filter: drop-shadow(0 0 26px rgba(245, 158, 11, 0.9)); }
-    .seal-core { position: absolute; width: 12px; height: 12px; border-radius: 2px; transform: rotate(45deg); background: linear-gradient(135deg, var(--gold), var(--ember)); animation: corePulse 2.2s ease-in-out infinite; }
+    .seal-wrap.boost .seal-orbit { animation-duration: 2.6s; }
+    .seal-core { position: absolute; width: 13px; height: 13px; border-radius: 2px; transform: rotate(45deg); background: linear-gradient(135deg, var(--gold), var(--ember)); box-shadow: 0 0 18px var(--crimson); animation: corePulse 2.2s ease-in-out infinite; }
     @keyframes corePulse { 0%, 100% { transform: rotate(45deg) scale(0.9); } 50% { transform: rotate(225deg) scale(1.25); } }
     @keyframes sealSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes sealSpinReverse { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
 
     .gate-title, .brand-name {
       font-weight: 900; letter-spacing: 0.22em;
@@ -118,11 +243,11 @@
     .pass-cell { height: 4px; border-radius: 999px; background: var(--rail); border: 1px solid var(--line); transition: 0.22s; }
     .pass-cell.lit { background: linear-gradient(90deg, var(--crimson), var(--gold)); border-color: var(--ember); transform: scaleY(1.45); box-shadow: 0 0 10px rgba(225, 29, 72, 0.7); }
 
-    input, textarea, select {
+    input, textarea {
       width: 100%; background: var(--void); border: 1px solid var(--line); border-radius: 12px;
       color: var(--text); padding: 11px 13px; font-size: 0.9rem; outline: none; transition: 0.2s;
     }
-    input:focus, textarea:focus, select:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.18); }
+    input:focus, textarea:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.18); }
     textarea { min-height: 76px; resize: vertical; }
 
     .shell { position: relative; z-index: 1; max-width: 1120px; margin: 0 auto; padding: 18px 16px 44px; animation: shellRise 0.45s both; }
@@ -136,7 +261,6 @@
     .chip { padding: 6px 11px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; background: var(--rail); border: 1px solid var(--line); color: var(--text); transition: 0.2s; }
     .chip.ok { color: var(--ok); border-color: rgba(34, 197, 94, 0.45); animation: pulseOk 2.6s ease-in-out infinite; }
     .chip.err { color: var(--err); border-color: rgba(244, 63, 94, 0.4); }
-    .chip.pulse-hit { transform: scale(1.14); box-shadow: 0 0 16px rgba(251, 113, 133, 0.55); }
     @keyframes pulseOk { 0%, 100% { box-shadow: 0 0 0 rgba(34, 197, 94, 0); } 50% { box-shadow: 0 0 12px rgba(34, 197, 94, 0.25); } }
 
     .tabs { position: relative; display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; padding: 6px; background: var(--obsidian); border: 1px solid var(--line); border-radius: 999px; }
@@ -154,6 +278,10 @@
     .surface-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 10px; }
     .surface-title { font-size: 0.8rem; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ember); }
     .split-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+    .kpi-box { background: var(--void); border: 1px solid var(--line); border-radius: 14px; padding: 14px; text-align: center; }
+    .kpi-val { font-size: 1.4rem; font-weight: 900; color: var(--ember); }
+    .kpi-lbl { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--dim); margin-top: 4px; }
 
     .switch-row { display: flex; align-items: center; justify-content: space-between; padding: 11px 14px; background: var(--void); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; cursor: pointer; }
     .switch-row input { display: none; }
@@ -174,7 +302,6 @@
     .action-bar { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
 
     .ticker { margin-top: 12px; padding: 14px; border-radius: 12px; background: #060507; border-left: 3px solid var(--crimson); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; white-space: pre-line; color: #fecdd3; }
-    .ticker.flash { box-shadow: 0 0 22px rgba(225, 29, 72, 0.35); }
     .pair-code { margin-top: 12px; padding: 12px; border-radius: 12px; background: rgba(225, 29, 72, 0.1); border: 1px dashed var(--ember); text-align: center; font-family: ui-monospace, monospace; font-size: 1.15rem; letter-spacing: 0.2em; color: var(--ember); display: none; }
 
     .roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; }
@@ -193,10 +320,23 @@
   <div id="reiatsuField" class="reiatsu-field" aria-hidden="true"></div>
   <div id="tapLayer" class="tap-layer" aria-hidden="true"></div>
 
+  <!-- POST-PASSWORD BREACH TRANSITION -->
+  <div id="breachCurtain" class="breach-curtain" aria-hidden="true">
+    <div class="breach-ring"></div>
+    <div class="breach-beam"></div>
+    <div class="breach-copy">
+      <div class="breach-title">LEVI SŌKYOKU</div>
+      <div class="breach-sub">Seal Shattered • Opening Command Deck</div>
+    </div>
+  </div>
+
   <section id="loginGate" class="gate">
     <div id="gateCard" class="gate-card">
       <div id="sealWrap" class="seal-wrap" title="Tap to surge reiatsu">
         <div class="seal-halo"></div>
+        <div class="seal-orbit"></div>
+        <div class="seal-pulse-ring"></div>
+        <div class="seal-flare"></div>
         <svg class="seal-svg" viewBox="0 0 120 120" fill="none">
           <circle cx="60" cy="60" r="54" stroke="#e11d48" stroke-width="1.6" stroke-dasharray="7 4" />
           <circle cx="60" cy="60" r="42" stroke="#fb7185" stroke-width="1.1" opacity="0.7" />
@@ -252,22 +392,13 @@
     <nav id="tabsNav" class="tabs">
       <div id="tabSlider" class="tab-slider"></div>
       <button class="tab-btn active" data-tab="pairTab" onclick="switchTab('pairTab')">Session &amp; Lines</button>
+      <button class="tab-btn" data-tab="boardTab" onclick="switchTab('boardTab')">Accounts Board</button>
       <button class="tab-btn" data-tab="gcTab" onclick="switchTab('gcTab')">Group Matrix</button>
       <button class="tab-btn" data-tab="dmTab" onclick="switchTab('dmTab')">Direct Feed</button>
       <button class="tab-btn" data-tab="logTab" onclick="switchTab('logTab')">Console</button>
     </nav>
 
     <section id="pairTab" class="pane active">
-      <div class="surface">
-        <div class="surface-head">
-          <span class="surface-title">Paired Numbers</span>
-          <span id="loadedLinesSub" style="font-size:0.76rem;color:var(--dim);">0 lines loaded</span>
-        </div>
-        <div id="rosterBox" class="roster">
-          <div class="roster-cell"><span>No paired numbers</span><span class="chip err">OFF</span></div>
-        </div>
-      </div>
-
       <div class="split-2">
         <div class="surface">
           <div class="surface-head"><span class="surface-title">Multi Pair</span></div>
@@ -277,7 +408,7 @@
           </div>
           <div class="action-bar">
             <button class="btn btn-crimson" style="flex:1;" onclick="pairBot()">Pair Code</button>
-            <button class="btn btn-kill" onclick="logoutBot()">Unlink</button>
+            <button class="btn btn-kill" onclick="logoutBot()">Unlink Selected</button>
           </div>
           <div id="pairingBox" class="pair-code"></div>
         </div>
@@ -308,6 +439,34 @@
       </div>
     </section>
 
+    <section id="boardTab" class="pane">
+      <div class="surface">
+        <div class="surface-head">
+          <span class="surface-title">Paired Numbers Dashboard</span>
+          <span id="loadedLinesSub" style="font-size:0.76rem;color:var(--dim);">0 lines loaded</span>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-box">
+            <div id="boardOnline" class="kpi-val" style="color:var(--ok);">0</div>
+            <div class="kpi-lbl">Online</div>
+          </div>
+          <div class="kpi-box">
+            <div id="boardOffline" class="kpi-val" style="color:var(--err);">0</div>
+            <div class="kpi-lbl">Offline</div>
+          </div>
+          <div class="kpi-box">
+            <div id="boardTotal" class="kpi-val">0</div>
+            <div class="kpi-lbl">Total Paired</div>
+          </div>
+        </div>
+
+        <div id="rosterBox" class="roster">
+          <div class="roster-cell"><span>No paired numbers</span><span class="chip err">OFF</span></div>
+        </div>
+      </div>
+    </section>
+
     <section id="gcTab" class="pane">
       <div class="surface">
         <div class="surface-head">
@@ -317,10 +476,6 @@
 
         <div class="split-2">
           <div>
-            <div class="field">
-              <label>Sender Account</label>
-              <select id="gcSender"></select>
-            </div>
             <div class="field">
               <label>Target</label>
               <input type="text" id="gcTarget" placeholder="Enter target" />
@@ -333,15 +488,20 @@
 
           <div>
             <label class="switch-row">
-              <span>Top Name (Above &amp; Below Tag)</span>
+              <span>Name Frame (Top &amp; Bottom of Tag)</span>
               <input type="checkbox" id="gcTopNameEnabled" onchange="syncPreviews()" />
               <span class="track"></span>
             </label>
 
             <div class="field">
-              <label>Top Name</label>
+              <label>Top Name (Above Tag)</label>
+              <input type="text" id="gcTargetName" placeholder="Enter top name" oninput="syncPreviews()" />
+            </div>
+
+            <div class="field">
+              <label>Bottom Name (Below Tag)</label>
               <div class="inline-set">
-                <input type="text" id="gcTargetName" placeholder="Enter name" oninput="syncPreviews()" />
+                <input type="text" id="gcBottomName" placeholder="Enter bottom name" oninput="syncPreviews()" />
                 <button class="btn btn-ghost" onclick="updateGcName()">Apply</button>
               </div>
             </div>
@@ -374,10 +534,6 @@
 
         <div class="split-2">
           <div>
-            <div class="field">
-              <label>Sender Account</label>
-              <select id="dmSender"></select>
-            </div>
             <div class="field">
               <label>Numbers</label>
               <textarea id="dmNumbers" placeholder="Enter number"></textarea>
@@ -461,6 +617,7 @@
     const sealWrap = document.getElementById('sealWrap');
     const gateCard = document.getElementById('gateCard');
     const tapLayer = document.getElementById('tapLayer');
+    const breachCurtain = document.getElementById('breachCurtain');
 
     function updatePassCells() {
       const len = document.getElementById('loginPass').value.length;
@@ -553,11 +710,14 @@
       const firstNum = rawTags.split(/[\r\n,]+/)[0]?.replace(/\D/g, '');
       const tagStr = firstNum ? `@${firstNum}` : '@tag';
       const gcTopOn = document.getElementById('gcTopNameEnabled').checked;
-      const gcName = document.getElementById('gcTargetName').value.trim();
+      const gcTop = document.getElementById('gcTargetName').value.trim();
+      const gcBottom = document.getElementById('gcBottomName').value.trim();
 
       const gcBlocks = [];
-      if (gcTopOn && gcName) {
-        gcBlocks.push(gcName, tagStr, gcName);
+      if (gcTopOn) {
+        if (gcTop) gcBlocks.push(gcTop);
+        gcBlocks.push(tagStr);
+        if (gcBottom) gcBlocks.push(gcBottom);
       } else {
         gcBlocks.push(tagStr);
       }
@@ -576,6 +736,14 @@
 
     function renderRoster() {
       const roster = document.getElementById('rosterBox');
+      const onlineCount = latestAccounts.filter((a) => a.status === 'Online').length;
+      const totalCount = latestAccounts.length;
+      const offlineCount = Math.max(0, totalCount - onlineCount);
+
+      document.getElementById('boardOnline').textContent = String(onlineCount);
+      document.getElementById('boardOffline').textContent = String(offlineCount);
+      document.getElementById('boardTotal').textContent = String(totalCount);
+
       if (!latestAccounts.length) {
         roster.innerHTML = '<div class="roster-cell"><span>No paired numbers</span><span class="chip err">OFF</span></div>';
         return;
@@ -597,16 +765,16 @@
           renderRoster();
         });
       });
+    }
 
-      const opts = latestAccounts.map((acc) =>
-        `<option value="${acc.phone}">+${acc.phone} (${acc.status})</option>`
-      ).join('');
-      for (const id of ['gcSender', 'dmSender']) {
-        const sel = document.getElementById(id);
-        const prev = sel.value;
-        sel.innerHTML = opts || '<option value="">Auto Online</option>';
-        if (prev && latestAccounts.some((a) => a.phone === prev)) sel.value = prev;
-      }
+    function playBreachAndOpenPanel() {
+      breachCurtain.classList.remove('active');
+      void breachCurtain.offsetWidth;
+      breachCurtain.classList.add('active');
+      setTimeout(() => {
+        connectSocket();
+        setTimeout(() => breachCurtain.classList.remove('active'), 480);
+      }, 620);
     }
 
     async function doLogin() {
@@ -634,8 +802,8 @@
       gateCard.classList.add('unlocking');
       setTimeout(() => {
         gateCard.classList.remove('unlocking');
-        connectSocket();
-      }, 380);
+        playBreachAndOpenPanel();
+      }, 260);
     }
 
     async function doLogout() {
@@ -746,27 +914,32 @@
       });
     }
     function startGc() {
+      const top = document.getElementById('gcTopNameEnabled').checked;
+      const topName = document.getElementById('gcTargetName').value.trim();
+      const bottomName = document.getElementById('gcBottomName').value.trim();
+      const combinedName = [topName, bottomName].filter(Boolean).join(' / ');
       socket.emit('start_gc_loop', {
-        senderPhone: document.getElementById('gcSender').value,
         gcTarget: document.getElementById('gcTarget').value.trim(),
         tagNumbers: document.getElementById('gcTags').value.trim(),
-        topNameEnabled: document.getElementById('gcTopNameEnabled').checked,
-        targetName: document.getElementById('gcTargetName').value.trim(),
+        topNameEnabled: top,
+        targetName: combinedName,
         delayMs: document.getElementById('gcDelay').value,
         lines: cachedLines
       });
     }
     function updateGcName() {
+      const top = document.getElementById('gcTopNameEnabled').checked;
+      const topName = document.getElementById('gcTargetName').value.trim();
+      const bottomName = document.getElementById('gcBottomName').value.trim();
       socket.emit('update_gc_target_name', {
-        topNameEnabled: document.getElementById('gcTopNameEnabled').checked,
-        targetName: document.getElementById('gcTargetName').value.trim()
+        topNameEnabled: top,
+        targetName: [topName, bottomName].filter(Boolean).join(' / ')
       });
     }
     function updateGcDelay() { socket.emit('update_gc_delay', { delayMs: document.getElementById('gcDelay').value }); }
     function stopGc() { socket.emit('stop_gc_loop'); }
     function startDm() {
       socket.emit('start_dm_loop', {
-        senderPhone: document.getElementById('dmSender').value,
         dmNumbers: document.getElementById('dmNumbers').value.trim(),
         topNameEnabled: document.getElementById('dmTopNameEnabled').checked,
         targetName: document.getElementById('dmTargetName').value.trim(),
